@@ -27,6 +27,11 @@ cxx20::expected<bool, Error> ArgumentParser::SubCommandDescriptor::parse(
     if (!Escaped && Arg.size() >= 2 && Arg[0] == '-') {
       if (Arg[1] == '-') {
         if (Arg.size() == 2) {
+          if (auto Res = finish_option(CurrentDesc); !Res) {
+            return cxx20::unexpected(Res.error());
+          }
+          CurrentDesc = nullptr;
+          FirstNonOption = false;
           Escaped = true;
         } else {
           // long option
@@ -92,8 +97,10 @@ cxx20::expected<bool, Error> ArgumentParser::SubCommandDescriptor::parse(
       }
     }
   }
-  if (auto Res = finish_option(CurrentDesc); !Res) {
-    return cxx20::unexpected(Res.error());
+  if (!Escaped) {
+    if (auto Res = finish_option(CurrentDesc); !Res) {
+      return cxx20::unexpected(Res.error());
+    }
   }
 
   if (VersionOpt) {
@@ -255,7 +262,7 @@ void ArgumentParser::SubCommandDescriptor::indent_output(
 cxx20::expected<void, Error>
 ArgumentParser::SubCommandDescriptor::finish_option(
     const ArgumentDescriptor *CurrentDesc) noexcept {
-  if (!CurrentDesc || CurrentDesc->nargs() != 0) {
+  if (!CurrentDesc) {
     return {};
   }
   if (CurrentDesc->min_nargs() > 0) {
@@ -264,7 +271,9 @@ ArgumentParser::SubCommandDescriptor::finish_option(
         fmt::format("option {} requires an argument."sv,
                     CurrentDesc->options().front()));
   }
-  CurrentDesc->default_value();
+  if (CurrentDesc->nargs() == 0) {
+    CurrentDesc->default_value();
+  }
   return {};
 }
 

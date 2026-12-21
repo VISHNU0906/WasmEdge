@@ -261,3 +261,28 @@ TEST(SubcommandTest, NestedOptions) {
     EXPECT_TRUE(S1.is_selected());
   }
 }
+
+TEST(SubcommandTest, EscapedPositionalMatchingSubcommand) {
+  {
+    SubCommand S1(Description("s1"sv));
+    List<std::string> F(Description("f option"sv), ZeroOrMore());
+    ArgumentParser Parser;
+    Parser.begin_subcommand(S1, "s1"sv).end_subcommand().add_option(F);
+    std::array Args = {"test", "--", "s1"};
+    EXPECT_TRUE(
+        Parser.parse(stdout, static_cast<int>(Args.size()), Args.data()));
+    EXPECT_FALSE(S1.is_selected());
+    ASSERT_EQ(F.value().size(), 1u);
+    EXPECT_EQ(F.value()[0], "s1");
+  }
+
+  {
+    SubCommand S1(Description("s1"sv));
+    ArgumentParser Parser;
+    Parser.begin_subcommand(S1, "s1"sv).end_subcommand();
+    std::array Args = {"test", "--", "s1"};
+    EXPECT_FALSE(
+        Parser.parse(stdout, static_cast<int>(Args.size()), Args.data()));
+    EXPECT_FALSE(S1.is_selected());
+  }
+}

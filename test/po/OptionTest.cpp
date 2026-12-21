@@ -295,37 +295,38 @@ TEST_P(OptionTest, GeneralOptions) {
 
 INSTANTIATE_TEST_SUITE_P(
     InstantiationName, OptionTest,
-    testing::Values(Param(true, false, -1, {}, {}, {"test", "--"}),
-                    Param(true, false, -1, {}, {"-a"}, {"test", "--", "-a"}),
-                    Param(true, true, -1, {}, {}, {"test", "-a"}),
-                    Param(true, false, -1, {}, {}, {"test", "-b"}),
-                    Param(false, {"test", "-b", "-2"}),
-                    Param(true, false, -2, {}, {}, {"test", "--b=-2"}),
-                    Param(true, false, -2, {}, {}, {"test", "--b_option=-2"}),
-                    Param(true, false, -1, {}, {}, {"test", "-b", "--"}),
-                    Param(true, false, -1, {}, {}, {"test", "--b", "--"}),
-                    Param(true, false, -1, {}, {}, {"test", "--b", "--b"}),
-                    Param(true, true, -1, {}, {}, {"test", "-ba"}),
-                    Param(true, true, -1, {}, {}, {"test", "-b", "-a"}),
-                    Param(true, true, -1, {}, {}, {"test", "-b", "--a"}),
-                    Param(true, true, -1, {}, {}, {"test", "-b", "--a-option"}),
-                    Param(true, true, -1, {}, {}, {"test", "--b", "-a"}),
-                    Param(true, true, -1, {}, {}, {"test", "--b_option", "-a"}),
-                    Param(true, true, -1, {}, {}, {"test", "--b", "--a"}),
-                    Param(true, true, -1, {0}, {}, {"test", "-c", "-a"}),
-                    Param(true, true, -1, {0}, {}, {"test", "-c", "-c", "-a"}),
-                    Param(true, true, -1, {1}, {}, {"test", "-c", "1", "-a"}),
-                    Param(true, false, -1, {2}, {"1", "-a"},
-                          {"test", "-c", "2", "1", "-a"}),
-                    Param(true, true, -1, {2, 1}, {},
-                          {"test", "-c", "2", "-c", "1", "-a"}),
-                    Param(false, {"test", "--b=1abc"}),
-                    Param(false, {"test", "--b_option=1abc"}),
-                    Param(false, {"test", "-b", "1abc"}),
-                    Param(false, {"test", "--b=1.5"}),
-                    Param(false, {"test", "-c", "42xyz"}),
-                    Param(false, {"test", "--b=99999999999999999999"}),
-                    Param(false, {"test", "--b="})),
+    testing::Values(
+        Param(true, false, -1, {}, {}, {"test", "--"}),
+        Param(true, false, -1, {}, {"-a"}, {"test", "--", "-a"}),
+        Param(true, true, -1, {}, {}, {"test", "-a"}),
+        Param(true, false, -1, {}, {}, {"test", "-b"}),
+        Param(false, {"test", "-b", "-2"}),
+        Param(true, false, -2, {}, {}, {"test", "--b=-2"}),
+        Param(true, false, -2, {}, {}, {"test", "--b_option=-2"}),
+        Param(true, false, -1, {}, {}, {"test", "-b", "--"}),
+        Param(true, false, -1, {}, {}, {"test", "--b", "--"}),
+        Param(true, false, -1, {}, {"42"}, {"test", "-b", "--", "42"}),
+        Param(true, false, -1, {}, {"-a"}, {"test", "-b", "--", "-a"}),
+        Param(true, false, -1, {}, {}, {"test", "--b", "--b"}),
+        Param(true, true, -1, {}, {}, {"test", "-ba"}),
+        Param(true, true, -1, {}, {}, {"test", "-b", "-a"}),
+        Param(true, true, -1, {}, {}, {"test", "-b", "--a"}),
+        Param(true, true, -1, {}, {}, {"test", "-b", "--a-option"}),
+        Param(true, true, -1, {}, {}, {"test", "--b", "-a"}),
+        Param(true, true, -1, {}, {}, {"test", "--b_option", "-a"}),
+        Param(true, true, -1, {}, {}, {"test", "--b", "--a"}),
+        Param(true, true, -1, {0}, {}, {"test", "-c", "-a"}),
+        Param(true, true, -1, {0}, {}, {"test", "-c", "-c", "-a"}),
+        Param(true, true, -1, {1}, {}, {"test", "-c", "1", "-a"}),
+        Param(true, false, -1, {2}, {"1", "-a"},
+              {"test", "-c", "2", "1", "-a"}),
+        Param(true, true, -1, {2, 1}, {}, {"test", "-c", "2", "-c", "1", "-a"}),
+        Param(false, {"test", "--b=1abc"}),
+        Param(false, {"test", "--b_option=1abc"}),
+        Param(false, {"test", "-b", "1abc"}), Param(false, {"test", "--b=1.5"}),
+        Param(false, {"test", "-c", "42xyz"}),
+        Param(false, {"test", "--b=99999999999999999999"}),
+        Param(false, {"test", "--b="})),
     [](const testing::TestParamInfo<OptionTest::ParamType> &Info) {
       std::string Name;
       for (const auto &Arg : Info.param.Args) {
@@ -339,3 +340,75 @@ INSTANTIATE_TEST_SUITE_P(
       }
       return Name;
     });
+
+TEST(OptionTest, DoubleDashAndRepeatedMissingValue) {
+  {
+    Option<std::string> N(Description("n option"sv));
+    List<std::string> F(Description("f option"sv), ZeroOrMore());
+    ArgumentParser Parser;
+    Parser.add_option("n"sv, N).add_option("name"sv, N).add_option(F);
+
+    std::vector<const char *> BeforeDoubleDash = {"test", "--name", "--",
+                                                  "foo"};
+    EXPECT_FALSE(Parser.parse(stdout, static_cast<int>(BeforeDoubleDash.size()),
+                              BeforeDoubleDash.data()));
+  }
+
+  {
+    Option<std::string> N(Description("n option"sv));
+    Option<Toggle> A(Description("a option"sv));
+    ArgumentParser Parser;
+    Parser.add_option("n"sv, N).add_option("name"sv, N).add_option("a"sv, A);
+
+    std::vector<const char *> RepeatAtEnd = {"test", "--name", "x", "--name"};
+    EXPECT_FALSE(Parser.parse(stdout, static_cast<int>(RepeatAtEnd.size()),
+                              RepeatAtEnd.data()));
+  }
+
+  {
+    Option<std::string> N(Description("n option"sv));
+    Option<Toggle> A(Description("a option"sv));
+    ArgumentParser Parser;
+    Parser.add_option("n"sv, N).add_option("name"sv, N).add_option("a"sv, A);
+
+    std::vector<const char *> RepeatBeforeOpt = {"test", "--name", "x",
+                                                 "--name", "-a"};
+    EXPECT_FALSE(Parser.parse(stdout, static_cast<int>(RepeatBeforeOpt.size()),
+                              RepeatBeforeOpt.data()));
+  }
+
+  {
+    Option<std::string> N(Description("n option"sv));
+    Option<Toggle> A(Description("a option"sv));
+    ArgumentParser Parser;
+    Parser.add_option("n"sv, N).add_option("a"sv, A);
+
+    std::vector<const char *> RepeatCombined = {"test", "-n", "x", "-na"};
+    EXPECT_FALSE(Parser.parse(stdout, static_cast<int>(RepeatCombined.size()),
+                              RepeatCombined.data()));
+  }
+
+  {
+    List<std::string> L(Description("l option"sv), OneOrMore());
+    List<std::string> F(Description("f option"sv), ZeroOrMore());
+    ArgumentParser Parser;
+    Parser.add_option("l"sv, L).add_option(F);
+
+    std::vector<const char *> RepeatListAtEnd = {"test", "-l", "x", "-l"};
+    EXPECT_FALSE(Parser.parse(stdout, static_cast<int>(RepeatListAtEnd.size()),
+                              RepeatListAtEnd.data()));
+  }
+
+  {
+    List<std::string> L(Description("l option"sv), OneOrMore());
+    List<std::string> F(Description("f option"sv), ZeroOrMore());
+    ArgumentParser Parser;
+    Parser.add_option("l"sv, L).add_option(F);
+
+    std::vector<const char *> RepeatListBeforeDoubleDash = {"test", "-l", "x",
+                                                            "-l",   "--", "y"};
+    EXPECT_FALSE(Parser.parse(
+        stdout, static_cast<int>(RepeatListBeforeDoubleDash.size()),
+        RepeatListBeforeDoubleDash.data()));
+  }
+}
